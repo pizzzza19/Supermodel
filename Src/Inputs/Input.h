@@ -20,209 +20,311 @@
  **/
 
 /*
- * Input.h
+ * Inputs.h
  *
- * Header file for base input class, CInput, defining an input source. Also
- * defines Game::INPUT_UI.
+ * Header file for CInputs, a class which manages all individual inputs.
  */
  
-#ifndef INCLUDED_INPUT_H
-#define INCLUDED_INPUT_H
+#ifndef INCLUDED_INPUTS_H
+#define INCLUDED_INPUTS_H
 
-#include "InputSource.h"
+#include "InputTypes.h"
 #include "Types.h"
-#include "Game.h"
 #include "Util/NewConfig.h"
+#include <vector>
 #include <memory>
 
 class CInputSystem;
-
-// Flags for inputs
-#define INPUT_FLAGS_SWITCH  0x0001
-#define INPUT_FLAGS_ANALOG  0x0002
-#define INPUT_FLAGS_AXIS    0x0004
-#define INPUT_FLAGS_VIRTUAL 0x0008
-
-#define MAX_MAPPING_LENGTH 255
-
-#define NUM_FF_EFFECTS 4  // One per EForceFeedback effect, FFStop excepted
-
-enum EForceFeedback
-{
-	FFStop = -1,
-	FFConstantForce = 0,
-	FFSelfCenter = 1,
-	FFFriction = 2,
-	FFVibrate = 3
-};
-
-struct ForceFeedbackCmd
-{
-	EForceFeedback id;   // Type of effect to apply
-	float force;         // Intensity (and, for FFConstantForce, direction) of effect with 0.0f = off and +/1.0f = maximum
-};
+class CInput;
+struct Game;
 
 /*
- * Base class for any type of Model3 input control.
+ * Represents the collection of Model3 inputs.
  */
-class CInput
+class CInputs
 {
 private:
-	// Current mapping(s) for input, eg JOY1_XAXIS_POS
-	char m_mapping[MAX_MAPPING_LENGTH + 1];
-	
-	// Default mapping for input
-	const char *m_defaultMapping;
-	
-	// Assigned input system
-	std::shared_ptr<CInputSystem> m_system;
+  // Assigned input system
+  std::shared_ptr<CInputSystem> m_system;
 
-	/*
-	 * Creates an input source using the current input system and assigns it to this input.
-	 */
-	void CreateSource();
+  // Vector of all created inputs
+  std::vector<std::shared_ptr<CInput>> m_inputs;
 
-protected:
-	// Current input source
-	CInputSource *m_source;
-	
-	/*
-	 * Constructs an input with the given identifier, label, flags, game flags, default mapping and initial value.
-	 */ 
-	CInput(const char *inputId, const char *inputLabel, unsigned inputFlags, unsigned inputGameFlags, 
-		const char *defaultMapping = "NONE", UINT16 initValue = 0);
+  bool m_gunRapidFire = false;
+  unsigned m_gunRapidFireInterval = 6;
+  unsigned m_gunRapidFirePhase[2][3] = {};
+
+  /*
+   * Adds a switch input (eg button) to this collection.
+   */ 
+  std::shared_ptr<CSwitchInput> AddSwitchInput(const char *id, const char *label, unsigned gameFlags, const char *defaultMapping,
+    UINT16 offVal = 0x00, UINT16 onVal = 0x01);
+
+  /*
+   * Adds an analog input (eg pedal) to this collection.
+   */
+  std::shared_ptr<CAnalogInput> AddAnalogInput(const char *id, const char *label, unsigned gameFlags, const char *defaultMapping,
+    UINT16 minVal = 0x00, UINT16 maxVal = 0xFF);
+
+  /*
+   * Adds an axis input (eg jostick axis, light gun axis or steering wheel) to this collection.
+   */
+  std::shared_ptr<CAxisInput> AddAxisInput(const char *id, const char *label, unsigned gameFlags, const char *defaultMapping,
+      std::shared_ptr<CAnalogInput> axisNeg, std::shared_ptr<CAnalogInput> axisPos, UINT16 minVal = 0x00, UINT16 offVal = 0x80, UINT16 maxVal = 0xFF);
+
+  /*
+   * Adds a 4-gear shifter input to this collection.
+   */
+  std::shared_ptr<CGearShift4Input> AddGearShift4Input(const char *id, const char *label, unsigned gameFlags,
+      std::shared_ptr<CSwitchInput> shift1, std::shared_ptr<CSwitchInput> shift2, std::shared_ptr<CSwitchInput> shift3, std::shared_ptr<CSwitchInput> shift4, std::shared_ptr<CSwitchInput> shiftN, std::shared_ptr<CSwitchInput> shiftUp, std::shared_ptr<CSwitchInput> shiftDown);
+
+  /*
+   * Adds a lightgun trigger input to this collection.
+   */
+  std::shared_ptr<CTriggerInput> AddTriggerInput(const char *id, const char *label, unsigned gameFlags,
+      std::shared_ptr<CSwitchInput> trigger, std::shared_ptr<CSwitchInput> offscreen, UINT16 offVal = 0x00, UINT16 onVal = 0x01);
+
+  void PrintHeader(const char *fmt, ...);
+
+  void PrintConfigureInputsHelp();
 
 public:
-	virtual ~CInput();
+  // UI controls
+  std::shared_ptr<CSwitchInput> uiExit;
+  std::shared_ptr<CSwitchInput> uiReset;
+  std::shared_ptr<CSwitchInput> uiPause;
+  std::shared_ptr<CSwitchInput> uiFullScreen;
+  std::shared_ptr<CSwitchInput> uiSaveState;
+  std::shared_ptr<CSwitchInput> uiChangeSlot;
+  std::shared_ptr<CSwitchInput> uiLoadState;
+  std::shared_ptr<CSwitchInput> uiMusicVolUp;
+  std::shared_ptr<CSwitchInput> uiMusicVolDown;
+  std::shared_ptr<CSwitchInput> uiSoundVolUp;
+  std::shared_ptr<CSwitchInput> uiSoundVolDown;
+  std::shared_ptr<CSwitchInput> uiClearNVRAM;
+  std::shared_ptr<CSwitchInput> uiSelectCrosshairs;
+  std::shared_ptr<CSwitchInput> uiToggleFrLimit;
+  std::shared_ptr<CSwitchInput> uiDumpInpState;
+  std::shared_ptr<CSwitchInput> uiDumpTimings;
+  std::shared_ptr<CSwitchInput> uiScreenshot;
+#ifdef SUPERMODEL_DEBUGGER
+  std::shared_ptr<CSwitchInput> uiEnterDebugger;
+#endif
 
-	// Input identifier
-	const char *id;
+  // Common controls between all games
+  std::shared_ptr<CSwitchInput> coin[2];
+  std::shared_ptr<CSwitchInput> start[2];
+  std::shared_ptr<CSwitchInput> test[2];
+  std::shared_ptr<CSwitchInput> service[2];
 
-	// Input label
-	const char *label;
+  // Joysticks (players 1 and 2)
+  std::shared_ptr<CSwitchInput> up[2];
+  std::shared_ptr<CSwitchInput> down[2];
+  std::shared_ptr<CSwitchInput> left[2];
+  std::shared_ptr<CSwitchInput> right[2];
 
-	// Input flags
-	const unsigned flags;
+  // Fighting game controls (players 1 and 2)
+  std::shared_ptr<CSwitchInput> punch[2];
+  std::shared_ptr<CSwitchInput> kick[2];
+  std::shared_ptr<CSwitchInput> guard[2];
+  std::shared_ptr<CSwitchInput> escape[2];
+  
+  // Spikeout controls
+  std::shared_ptr<CSwitchInput> shift;
+  std::shared_ptr<CSwitchInput> beat;
+  std::shared_ptr<CSwitchInput> charge;
+  std::shared_ptr<CSwitchInput> jump;
 
-	// Input game flags
-	const unsigned gameFlags;
+  // Soccer game controls (players 1 and 2)
+  std::shared_ptr<CSwitchInput> shortPass[2];
+  std::shared_ptr<CSwitchInput> longPass[2];
+  std::shared_ptr<CSwitchInput> shoot[2];
 
-	// Current input value
-	UINT16 value;
+  // Vehicle controls
+  std::shared_ptr<CAxisInput> steering;
+  std::shared_ptr<CAnalogInput> accelerator;
+  std::shared_ptr<CAnalogInput> brake;
 
-	// Previous input value
-	UINT16 prevValue;
-	
-	/*
-	 * Initializes this input with the given input system.  Must be called before any other methods are used.
-	 */
-	void Initialize(std::shared_ptr<CInputSystem> system);
+  // VR view buttons: VR1 Red, VR2 Blue, VR3 Yellow, VR4 Green
+  std::shared_ptr<CSwitchInput> vr[4];
+ 
+  // Up/down gear shift
+  std::shared_ptr<CSwitchInput> gearShiftUp;
+  std::shared_ptr<CSwitchInput> gearShiftDown;
+  
+  // 4-speed gear shift
+  std::shared_ptr<CGearShift4Input> gearShift4;
 
-	/*
-    * Initializes this input with the given input system.  Must be called before any other methods are used.
-    */
-	std::shared_ptr<CInputSystem> GetInputSystem();
+  // Rally controls
+  std::shared_ptr<CSwitchInput> viewChange;
+  std::shared_ptr<CSwitchInput> handBrake;
 
-	/*
-	 * Returns the name of the group of controls that this input belongs to.
-	 */
-	const char* GetInputGroup();
+  // Harley Davidson controls
+  std::shared_ptr<CAnalogInput> rearBrake;
+  std::shared_ptr<CSwitchInput> musicSelect;
 
-	/*
-	 * Returns the current mapping(s) assigned to this input.
-	 */
-	const char* GetMapping();
+  // Twin joysticks (individually mapped version; 1 = left stick, 2 = right stick)
+  std::shared_ptr<CSwitchInput> twinJoyLeft1;
+  std::shared_ptr<CSwitchInput> twinJoyLeft2;
+  std::shared_ptr<CSwitchInput> twinJoyRight1;
+  std::shared_ptr<CSwitchInput> twinJoyRight2;
+  std::shared_ptr<CSwitchInput> twinJoyUp1;
+  std::shared_ptr<CSwitchInput> twinJoyUp2;
+  std::shared_ptr<CSwitchInput> twinJoyDown1;
+  std::shared_ptr<CSwitchInput> twinJoyDown2;
+  std::shared_ptr<CSwitchInput> twinJoyShot1;
+  std::shared_ptr<CSwitchInput> twinJoyShot2;
+  std::shared_ptr<CSwitchInput> twinJoyTurbo1;
+  std::shared_ptr<CSwitchInput> twinJoyTurbo2;
+  
+  // Twin joysticks (macro mapping, for users w/out dual joysticks) 
+  std::shared_ptr<CSwitchInput> twinJoyTurnLeft;
+  std::shared_ptr<CSwitchInput> twinJoyTurnRight;
+  std::shared_ptr<CSwitchInput> twinJoyStrafeLeft;
+  std::shared_ptr<CSwitchInput> twinJoyStrafeRight;
+  std::shared_ptr<CSwitchInput> twinJoyForward;
+  std::shared_ptr<CSwitchInput> twinJoyReverse;
+  std::shared_ptr<CSwitchInput> twinJoyJump;
+  std::shared_ptr<CSwitchInput> twinJoyCrouch;
+  
+  // Analog joystick
+  std::shared_ptr<CAxisInput> analogJoyX;
+  std::shared_ptr<CAxisInput> analogJoyY;
+  std::shared_ptr<CSwitchInput> analogJoyTrigger1;
+  std::shared_ptr<CSwitchInput> analogJoyTrigger2;
+  std::shared_ptr<CSwitchInput> analogJoyEvent1;
+  std::shared_ptr<CSwitchInput> analogJoyEvent2;
 
-	/*
-	 * Clears the current mapping(s) assigned to this input.
-	 */
-	void ClearMapping();
+  // Light gun controls (players 1 and 2)
+  std::shared_ptr<CAxisInput> gunX[2];
+  std::shared_ptr<CAxisInput> gunY[2];
+  std::shared_ptr<CTriggerInput> trigger[2];
+  
+  // Analog gun controls (players 1 and 2)
+  std::shared_ptr<CAxisInput> analogGunX[2];
+  std::shared_ptr<CAxisInput> analogGunY[2];
+  std::shared_ptr<CSwitchInput> analogTriggerLeft[2];
+  std::shared_ptr<CSwitchInput> analogTriggerRight[2];
 
-	/*
-	 * Sets the current mapping(s) assigned to this input. 
-	 * Multiple mapping assignments are comma-separated, eg KEY_RIGHT,JOY1_XAXIS_POS.
-	 * Simultaneous assignments are joined with a plus, eg KEY_ALT+KEY_P.
-	 */
-	void SetMapping(const char *mapping);
+  // Ski Champ controls
+  std::shared_ptr<CAxisInput> skiX;
+  std::shared_ptr<CAxisInput> skiY;
+  std::shared_ptr<CSwitchInput> skiPollLeft;
+  std::shared_ptr<CSwitchInput> skiPollRight;
+  std::shared_ptr<CSwitchInput> skiSelect1;
+  std::shared_ptr<CSwitchInput> skiSelect2;
+  std::shared_ptr<CSwitchInput> skiSelect3;
 
-	/*
-	 * Appends a mapping to this input to create a multiple mapping assignment.
-	 */
-	void AppendMapping(const char *mapping);
+  // Magical Truck Adventure controls
+  std::shared_ptr<CAxisInput> magicalLever1;
+  std::shared_ptr<CAxisInput> magicalLever2;
+  std::shared_ptr<CSwitchInput> magicalPedal1;
+  std::shared_ptr<CSwitchInput> magicalPedal2;
 
-	/*
-	 * Resets the mapping(s) assigned to this input to the input's default.
-	 */
-	void ResetToDefaultMapping();
-	
-	/*
-	 * Loads the input's mapping(s) from the given config object, as well as any other settings.
-	 */
-	virtual void LoadFromConfig(const Util::Config::Node &config);
+  // Sega Bass Fishing controls
+  std::shared_ptr<CAxisInput> fishingRodX;
+  std::shared_ptr<CAxisInput> fishingRodY;
+  std::shared_ptr<CAnalogInput> fishingReel;
+  std::shared_ptr<CAxisInput> fishingStickX;
+  std::shared_ptr<CAxisInput> fishingStickY;
+  std::shared_ptr<CSwitchInput> fishingCast;
+  std::shared_ptr<CSwitchInput> fishingSelect;
+  std::shared_ptr<CAnalogInput> fishingTension;
 
-	/*
-	 * Stores the current input mapping(s) to the given config object, as well as any other settings.
-	 */
-	virtual void StoreToConfig(Util::Config::Node *config);
+  // Throttle lever (Wing War, Star Wars Arcade): an analog axis, or up/down
+  // keys that move the lever and leave it there
+  std::shared_ptr<CAnalogInput> throttle;
+  std::shared_ptr<CSwitchInput> throttleUp;
+  std::shared_ptr<CSwitchInput> throttleDown;
 
-	void InputSystemChanged();
+  // View buttons (Wing War)
+  std::shared_ptr<CSwitchInput> flightView[4];
 
-	/*
-	 * Returns true if the input is a UI input.
-	 */
-	bool IsUIInput() const;
+  // Second analog joystick (Star Wars Arcade gunner)
+  std::shared_ptr<CAxisInput> analogJoy2X;
+  std::shared_ptr<CAxisInput> analogJoy2Y;
+  std::shared_ptr<CSwitchInput> analogJoy2Trigger1;
+  std::shared_ptr<CSwitchInput> analogJoy2Trigger2;
 
-	/*
-	 * Returns true if the input is configurable and can be set by the user.
-	 */
-	bool IsConfigurable() const;
+  /*
+   * Creates a set of inputs with the given input system.
+   */
+  CInputs(std::shared_ptr<CInputSystem> system);
+  
+  /*
+   * CInputs destructor.
+   */
+  ~CInputs();
 
-	/*
-	 * Returns true if the input is a virtual input, ie one which generates its value based on other inputs and so has no mapping.
-	 */
-	bool IsVirtual() const;
+  /*
+   * Returns the number of available inputs.
+   */
+  unsigned Count();
 
-	/*
-	 * Configures the current mapping(s) assigned to this input by asking the user for input.
-	 * If append is true, then the user's selected mapping is appended.  Otherwise, it overwrites the existing mapping(s).
-	 * escapeMapping holds the input mapping used to exit the configuration without applying the changes.
-	 */
-	bool Configure(bool append, const char *escapeMapping = "KEY_ESCAPE");
+  /*
+   * Returns the input with the given index.
+   */
+  std::shared_ptr<CInput> operator[](const unsigned index);
 
-	/*
-	 * Polls (updates) this input, updating its value from the input source
-	 */
-	virtual void Poll() = 0;
+  /*
+   * Returns the input with the given id or label.
+   */
+  std::shared_ptr<CInput> operator[](const char *idOrLabel);
 
-	/*
-	 * Returns true if the value of this input changed during the last poll.
-	 */
-	bool Changed() const;
+  /*
+   * Returns the assigned input system.
+   */
+  std::shared_ptr<CInputSystem> GetInputSystem();
 
-	/*
-	 * Sends a force feedback command to the input source of this input.
-	 */
-	bool SendForceFeedbackCmd(ForceFeedbackCmd ffCmd);
+  /*
+   * Initializes the inputs.  Must be called before any other methods are used.
+   */ 
+  bool Initialize();
+
+  /*
+   * Loads the input mapping assignments from the given config object.
+   */
+  void LoadFromConfig(const Util::Config::Node &config);
+  
+  /*
+   * Stores the current input mapping assignments to the given config object.
+   */
+  void StoreToConfig(Util::Config::Node *config);
+
+  /*
+   * Configures the current input mapping assignments for the given game, or all inputs if game is NULL, by asking the user for input.
+   * Returns true if the inputs were configured okay or false if the user exited without requesting to save changes.
+   */
+  bool ConfigureInputs(const Game &game);
+  
+  /*
+   * Configures the current input mapping assignments for the given game, or all inputs if game is NULL, by asking the user for input.
+   * Takes display geometry if this has not been set previously by a call to Poll().
+   * Returns true if the inputs were configured okay or false if the user exited without requesting to save changes.
+   */
+  bool ConfigureInputs(const Game &game, unsigned dispX, unsigned dispY, unsigned dispW, unsigned dispH);
+
+  std::vector<std::shared_ptr<CInput>> GetGameInputs(const Game& game);
+
+  void CalibrateJoysticks();
+
+  void CalibrateJoystick(int joyNum);
+
+  /*
+   * Prints to stdout the current input mapping assignments for the given game, or all inputs if game is NULL.
+   */
+  void PrintInputs(const Game *game);
+
+  /*
+   * Polls (updates) the inputs for the given game, or all inputs if game is NULL, updating their values from their respective input sources.
+   * First the input system is polled (CInputSystem.Poll()) and then each input is polled (CInput.Poll()).
+   */
+  bool Poll(const Game *game, unsigned dispX, unsigned dispY, unsigned dispW, unsigned dispH);
+
+  /*
+   * Prints the current values of the inputs for the given game, or all inputs if game is NULL, to stdout for debugging purposes.
+   */
+  void DumpState(const Game *game);
 };
 
-//
-// Inlined methods
-//
-
-inline bool CInput::IsUIInput() const
-{
-	return gameFlags == Game::INPUT_UI;
-}
-
-inline bool CInput::IsConfigurable() const
-{
-	// All inputs except UI and virtual ones can be configured by the user
-	return (gameFlags != Game::INPUT_UI) && !(flags & INPUT_FLAGS_VIRTUAL);
-}
-
-inline bool CInput::IsVirtual() const
-{
-	return !!(flags & INPUT_FLAGS_VIRTUAL);
-}
-
-#endif	// INCLUDED_INPUT_H
+#endif  // INCLUDED_INPUTS_H
