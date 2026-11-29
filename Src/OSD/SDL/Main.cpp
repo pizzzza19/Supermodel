@@ -1700,6 +1700,9 @@ Util::Config::Node DefaultConfig()
 
   config.Set("DumpMemory", false, "Misc");
   config.Set("DumpTextures", false, "Misc");
+  config.Set("GunRapidFire", false, "Misc");
+  config.Set<unsigned>("GunRapidFireInterval", 6, "Misc", 2, 6);
+  config.Set("GunInfiniteAmmo", false, "Misc");
 
   //
   // Input sensitivity
@@ -1994,7 +1997,7 @@ static void Help(void)
   puts("  -multi-texture          Use 8 texture maps for decoding (legacy engine)");
   puts("  -no-multi-texture       Decode to single texture (legacy engine) [Default]");
 #endif
-  puts("  -no-white-flash         Disables white flash when games disable 3D rendering");
+  puts("  -no-white-flash         Suppress white flashes (Model 3, Model 2 hotdo/vcop2)");
 #ifndef SUPERMODEL_OSX
   puts("  -vert-shader=<file>     Load Real3D vertex shader for 3D rendering (legacy");
   puts("                          engine)");
