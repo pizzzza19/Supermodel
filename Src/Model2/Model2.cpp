@@ -1539,6 +1539,18 @@ void CModel2::WriteDword(uint32_t addr, uint32_t data, uint32_t mask)
     uint32_t a = addr & ~0x110000u;
     if (a < 0x01010000)
     {
+      // hotdo and vcop2 flash the screen by filling the tile window mask
+      // with ones. Suppress only their firing-path stores, keeping other
+      // window effects (including hotdo's cutscenes) and CPU timing intact.
+      // PCs verified from the program ROMs listed in Config/Games.xml.
+      if (a >= 0x0100c000 && a < 0x0100cc00 && data == 0xffffffff &&
+          m_config["NoWhiteFlash"].ValueAsDefault<bool>(false))
+      {
+        const UINT32 pc = m_i960.GetPIP();
+        if ((m_game.name == "hotdo" && pc == 0x1861c && m_i960.GetReg(2) == 0x45ea4) ||
+            (m_game.name == "vcop2" && pc == 0x19f04))
+          data = 0;
+      }
       Write16x2(data, mask, [&](unsigned h, uint16_t d, uint16_t m) { m_tiles.WriteTile(((a & 0xffff) >> 1) + h, d, m); });
       return;
     }
@@ -2722,6 +2734,35 @@ void CModel2::BuildVideoFrame(bool tilemapsDrawn)
 void CModel2::RunFrame(void)
 {
   UpdateInputs();
+
+  if (m_config["GunInfiniteAmmo"].ValueAsDefault<bool>(false))
+  {
+    // Guest work-RAM byte offsets, only for these exact program revisions.
+    // hotdo: reload at PC 0x5600, decrement at 0x5bf8; player stride 0xcc.
+    // vcop2: clip initialization at 0x1912c/0x19164; ammo is a 32-bit word.
+    // Keep at least a normal clip; larger special-weapon clips are left alone.
+    if (m_game.name == "hotdo")
+    {
+      for (unsigned player = 0; player < 2; player++)
+      {
+        const unsigned base = 0x1EC10 + player * 0xCC;
+        const unsigned life = m_workRAM[base];
+        auto& ammo = m_workRAM[base + 0x31];
+        if (Get32(m_workRAM, base - 0xc) == 5 && life > 0 && life <= 9 && ammo < 6)
+          ammo = 6;
+      }
+    }
+    else if (m_game.name == "vcop2")
+    {
+      for (unsigned player = 0; player < 2; player++)
+      {
+        const unsigned offset = player * 4;
+        if (Get32(m_workRAM, 0x2088 + offset) == 1 && Get32(m_workRAM, 0x2090 + offset) > 0 &&
+            Get32(m_workRAM, 0x7260 + offset) < 6)
+          Put32(m_workRAM, 0x7260 + offset, 6, 0xffffffff);
+      }
+    }
+  }
 
   for (m_line = 0; m_line < TOTAL_LINES; m_line++)
   {
