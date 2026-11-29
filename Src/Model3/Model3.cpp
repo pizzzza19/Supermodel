@@ -1672,6 +1672,14 @@ void CModel3::Write32(UINT32 addr, UINT32 data)
   // RAM (most frequently accessed)
   if (addr<0x00800000)
   {
+    // Lost World sets a separate firing cooldown after accepting a trigger.
+    // Its ROM's store at 0xe62c copies the weapon delay (0x1a36b4 + player*4)
+    // to 0x1c11f8 + player*4. With rapid fire, let the input pulses determine
+    // the interval. Match the firing store so reload/other timers stay intact.
+    if ((addr == 0x1C11F8 || addr == 0x1C11FC) &&
+        m_game.name == "lostwsga" && ppc_get_pc() == 0xE62C &&
+        m_config["GunRapidFire"].ValueAsDefault<bool>(false))
+      data = 0;
     *(UINT32 *) &ram[addr] = data;
     return;
   }
@@ -2183,6 +2191,21 @@ void CModel3::UpdateSoundIRQ()
 void CModel3::RunMainBoardFrame(void)
 {
 	UINT32 start = GetTicks();
+
+  // Apply on the PPC thread, before execution, so GPU multithreading cannot
+  // race writes to guest RAM. Do not apply this layout to the location test.
+  // RAM layout documented by sp00nznet/lostworld, src/main.c.
+  if (m_game.name == "lostwsga" && m_config["GunInfiniteAmmo"].ValueAsDefault<bool>(false))
+  {
+    for (unsigned player = 0; player < 2; player++)
+    {
+      const UINT32 life = Read32(0x1A3720 + player * 0x5C);
+      const UINT32 addr = 0x1A3680 + player * 4;
+      const UINT32 capacity = Read32(addr + 0x3C);
+      if (life > 0 && life <= 9 && capacity > 0 && capacity <= 99 && Read32(addr) < capacity)
+        Write32(addr, capacity);
+    }
+  }
 
 	/* 
    * Compute display timings. Refresh rate is 57.524160 Hz and we assume frame timing is the same as System 24:
